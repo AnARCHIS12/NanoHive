@@ -468,7 +468,8 @@
     var isLoginPage = /\/login\/?$/.test(location.pathname);
     var guestUser = String(pick('guestUsername') || 'guest').toLowerCase();
     var acctBtn = header.querySelector('button[aria-label="Account Menu"]');
-    var acctName = acctBtn ? (acctBtn.textContent || '').trim().toLowerCase() : '';
+    var acctLabel = acctBtn ? (acctBtn.querySelector('span.truncate') || acctBtn) : null;
+    var acctName = acctLabel ? (acctLabel.textContent || '').trim().toLowerCase() : '';
     var isGuestSession = isPub && (!acctName || acctName === guestUser);
     root.classList.toggle('nh-abs3-guest', isGuestSession);
     if (isPub && !isLoginPage && !document.getElementById('nh-abs3-signin')) {
