@@ -40,10 +40,50 @@
   // (Kept byte-identical in intent to nhSettingsUid() in enhancements.js - if one
   // changes, change both, or the pre-paint and the app disagree about who you are.)
   // --- Public Mode Auto-Guest Bootstrap ---
+  // Runs on BOTH ABS 2.x (localStorage/vuex) and ABS 3.x (HttpOnly refresh_token cookie).
   try {
     var isPub = (SRV.publicMode !== undefined) ? !!SRV.publicMode : (CFG.publicMode === true || CFG.publicMode === 'true');
     var isLoginPage = /\/login\/?$/.test(location.pathname);
     var wantAdmin = /[?&]admin=1/.test(location.search) || /admin/i.test(location.hash);
+    var isAbs3 = !!window.__NH_ABS3;
+
+    var canRedirect = true;
+    try {
+      var lastRedir = parseInt(sessionStorage.getItem('nh_guest_redir_ts') || '0', 10);
+      if (lastRedir && (Date.now() - lastRedir < 5000)) canRedirect = false;
+    } catch (re) {}
+
+    if (isAbs3) {
+      if (isPub && !wantAdmin && isLoginPage && canRedirect) {
+        var xhr3 = new XMLHttpRequest();
+        xhr3.open('GET', '/_nh/api/guest-session?abs3=1', false);
+        xhr3.withCredentials = true;
+        xhr3.send(null);
+        if (xhr3.status === 200) {
+          var res3 = JSON.parse(xhr3.responseText || '{}');
+          if (res3 && res3.ok && res3.cookieSet) {
+            try { sessionStorage.setItem('nh_guest_redir_ts', String(Date.now())); } catch (se) {}
+            try { sessionStorage.setItem('nh_guest_active', '1'); } catch (se2) {}
+            var target3 = location.pathname.replace(/\/login\/?$/, '') || '/';
+            if (!target3.endsWith('/')) target3 += '/';
+            var redirParam = '';
+            try { redirParam = new URLSearchParams(location.search).get('redirect') || ''; } catch (pe) {}
+            if (redirParam && /^\/[^/\\]/.test(redirParam)) {
+              try {
+                var base3 = target3.replace(/\/$/, '');
+                var candidate = new URL(base3 + redirParam, location.origin);
+                if (candidate.origin === location.origin && !/^\/\//.test(candidate.pathname)) {
+                  target3 = candidate.href;
+                }
+              } catch (ue) {}
+            }
+            location.replace(target3);
+          }
+        }
+      }
+      return;
+    }
+
     var existingTok = localStorage.getItem('token') || '';
     var isOldTok = false;
     try {
@@ -62,6 +102,7 @@
     if (isPub && !wantAdmin && (!existingTok || isOldTok || isLoginPage)) {
       var xhr = new XMLHttpRequest();
       xhr.open('GET', '/_nh/api/guest-session', false);
+      xhr.withCredentials = true;
       xhr.send(null);
       if (xhr.status === 200) {
         var res = JSON.parse(xhr.responseText || '{}');
@@ -74,7 +115,8 @@
             vxInit.user = { user: res.session.user, token: tokenToStore };
             localStorage.setItem('vuex', JSON.stringify(vxInit));
             sessionStorage.setItem('nh_guest_active', '1');
-            if (isLoginPage) {
+            if (isLoginPage && canRedirect) {
+              try { sessionStorage.setItem('nh_guest_redir_ts', String(Date.now())); } catch (se3) {}
               var target = location.pathname.replace(/\/login\/?$/, '') || '/';
               if (!target.endsWith('/')) target += '/';
               location.replace(target);
@@ -84,6 +126,8 @@
       }
     }
   } catch (e) {}
+
+  if (window.__NH_ABS3) return;
 
   var settingsKey = 'nh-settings';
   try {

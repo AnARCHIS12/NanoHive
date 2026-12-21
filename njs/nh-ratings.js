@@ -557,14 +557,67 @@ function guestSession(r) {
     }
   }
 
+  const wantCookie = r.args && (r.args.abs3 === '1' || r.args.abs3 === 'true');
+  const isHttps = (v.nh_fwd_proto === 'https');
+
+  function extractRefreshCookie(headersOut) {
+    if (!headersOut) return '';
+    const raw = headersOut['Set-Cookie'];
+    const list = Array.isArray(raw) ? raw : (typeof raw === 'string' && raw ? [raw] : []);
+    for (let i = 0; i < list.length; i++) {
+      const c = String(list[i] || '');
+      if (/^\s*refresh_token=/.test(c) && !/[\r\n]/.test(c)) {
+        return c;
+      }
+    }
+    return '';
+  }
+
+  function sanitizeSessionForClient(session) {
+    const cleanUser = {};
+    if (session.user && typeof session.user === 'object') {
+      const keys = Object.keys(session.user);
+      for (let i = 0; i < keys.length; i++) {
+        const k = keys[i];
+        if (k !== 'refreshToken') {
+          cleanUser[k] = session.user[k];
+        }
+      }
+    }
+    return {
+      token: session.token,
+      user: cleanUser,
+      userDefaultLibraryId: session.userDefaultLibraryId || '',
+      serverSettings: session.serverSettings || {},
+      updatedAt: session.updatedAt || 0
+    };
+  }
+
+  function applyRefreshCookie(r, cookieHeader) {
+    if (!cookieHeader || !/^\s*refresh_token=/.test(cookieHeader) || /[\r\n]/.test(cookieHeader)) {
+      return false;
+    }
+    let normalized = cookieHeader.replace(/;\s*Secure\b/gi, '');
+    if (!/;\s*HttpOnly\b/i.test(normalized)) {
+      normalized += '; HttpOnly';
+    }
+    if (isHttps) {
+      normalized += '; Secure';
+    }
+    r.headersOut['Set-Cookie'] = normalized;
+    return true;
+  }
+
   const cachedExp = cached && cached.token ? getJwtExp(cached.token) : 0;
   const isCacheValid = !forceRefresh && cached && cached.token && cached.user &&
+    (!wantCookie || !!cached.refreshCookie) &&
     cached.user.username === guestUser &&
     cachedExp > (now + 120000) &&
     (now - (cached.updatedAt || 0) < 3000000);
 
   if (isCacheValid) {
-    return send(r, 200, { ok: true, publicMode: true, session: cached });
+    const cookieSet = applyRefreshCookie(r, cached.refreshCookie);
+    return send(r, 200, { ok: true, publicMode: true, cookieSet: cookieSet, session: sanitizeSessionForClient(cached) });
   }
 
   const loginPayload = JSON.stringify({ username: guestUser, password: guestPass });
@@ -576,18 +629,26 @@ function guestSession(r) {
         if (data && data.user) {
           const modernToken = data.user.accessToken || data.user.token;
           if (modernToken) {
+            const refreshCookie = extractRefreshCookie(res.headersOut);
             const session = {
               token: modernToken,
               user: data.user,
               userDefaultLibraryId: data.userDefaultLibraryId || '',
               serverSettings: data.serverSettings || {},
+              refreshCookie: refreshCookie,
               updatedAt: Date.now()
             };
             try {
               fs.writeFileSync('/data/nh/guest-session.json.tmp', JSON.stringify(session));
               fs.renameSync('/data/nh/guest-session.json.tmp', '/data/nh/guest-session.json');
             } catch (writeErr) {}
-            return send(r, 200, { ok: true, publicMode: true, session: session });
+            const cookieSet = applyRefreshCookie(r, refreshCookie);
+            return send(r, 200, {
+              ok: true,
+              publicMode: true,
+              cookieSet: cookieSet,
+              session: sanitizeSessionForClient(session)
+            });
           }
         }
       } catch (err) {}

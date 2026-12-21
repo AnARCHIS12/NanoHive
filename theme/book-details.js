@@ -2,6 +2,7 @@
 
 (function () {
   'use strict';
+  if (window.__NH_ABS3) return;
 
   // ==========================================
   // 1. CSS INJECTION (Page Layout & Cinematic BG)

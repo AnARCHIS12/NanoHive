@@ -2,6 +2,7 @@
 
 (function () {
   'use strict';
+  if (window.__NH_ABS3) return;
 
   function bumpPersonalized(url) {
     try {
