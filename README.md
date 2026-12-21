@@ -11,6 +11,7 @@ No Tampermonkey, no per-browser setup: put it in front of your ABS server and it
 > - **Attack Surface Reduction**: `abs-tract`, Goodreads background scraping, and Hardcover GraphQL relays have been completely removed.
 > - **Privacy First**: Cross-user listening statistics, reading espionage, and inter-user progress scraping have been disabled.
 > - **Hardened Container & Nginx**: Strict Content Security Policy (CSP), security headers (`X-Frame-Options`, `X-Content-Type-Options`), pinned dependencies, and non-privileged volume ownership.
+> - **Audiobookshelf 3.0.0 & 2.x Compatible**: Actively supports Audiobookshelf `3.0.0` (React/Next.js client with per-visitor HttpOnly cookie Public Mode, theme adapter, saved preferences, Hero Carousel, customizer panel for non-guest accounts, and server-side `/_nh/admin-login` flow) while keeping full `2.x` compatibility.
 
 |  |  |
 |:--:|:--:|
