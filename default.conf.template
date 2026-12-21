@@ -250,6 +250,14 @@ server {
         js_content nh_ratings.guestSession;
     }
 
+    # Clean server-side transition from guest session to admin login (clears cookies without cutting active WS first)
+    location = /_nh/admin-login {
+        add_header Set-Cookie "refresh_token=; Path=/; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT; HttpOnly; SameSite=Lax" always;
+        add_header Set-Cookie "auth_method=; Path=/; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT; HttpOnly; SameSite=Lax" always;
+        add_header Cache-Control "no-store" always;
+        return 302 /audiobookshelf/login?admin=1;
+    }
+
     location = /_nh/internal-abs-login {
         internal;
         proxy_pass ${ABS_UPSTREAM}/login;
