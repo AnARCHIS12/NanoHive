@@ -269,6 +269,8 @@
     '  transition: background-color 0.15s ease;',
     '}',
     'html.nh-abs3-themed .nh-abs3-signin:hover { background: ' + accentGlow + ' !important; }',
+    /* Hide private Playlists tab for public guest sessions (pure CSS, React-safe) */
+    'html.nh-abs3-themed.nh-abs3-guest nav > a[href$="/playlists"] { display: none !important; }',
     /* Hero Carousel (mounted on document.body, outside React tree to avoid removeChild crashes) */
     'html.nh-abs3-hero-on [cy-id="library-toolbar"] + div {',
     '  padding-top: var(--nh-hero-offset, 280px) !important;',
@@ -464,6 +466,11 @@
     if (!header) return;
 
     var isLoginPage = /\/login\/?$/.test(location.pathname);
+    var guestUser = String(pick('guestUsername') || 'guest').toLowerCase();
+    var acctBtn = header.querySelector('button[aria-label="Account Menu"]');
+    var acctName = acctBtn ? (acctBtn.textContent || '').trim().toLowerCase() : '';
+    var isGuestSession = isPub && (!acctName || acctName === guestUser);
+    root.classList.toggle('nh-abs3-guest', isGuestSession);
     if (isPub && !isLoginPage && !document.getElementById('nh-abs3-signin')) {
       var a = document.createElement('a');
       a.id = 'nh-abs3-signin';
