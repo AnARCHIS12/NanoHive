@@ -5,7 +5,7 @@ WORKDIR /src
 COPY theme/ ./theme/
 RUN if [ "$NH_MINIFY" = "true" ]; then \
       npm install --silent --no-audit --no-fund --no-package-lock esbuild@0.28.2 && \
-      for f in core.js enhancements.js book-details.js nh-early.js; do \
+      for f in core.js enhancements.js book-details.js nh-early.js abs3-theme.js; do \
         hdr=$(head -n 1 "theme/$f" | sed 's|/\*||; s|\*/||; s|^ *||; s| *$||'); \
         printf '/* %s */\n' "$hdr" > "/tmp/banner-$f"; \
         ./node_modules/.bin/esbuild "theme/$f" --minify --target=es2020 --charset=utf8 --legal-comments=none --outfile="/tmp/min-$f"; \
