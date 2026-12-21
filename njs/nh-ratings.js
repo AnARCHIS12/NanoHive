@@ -508,7 +508,11 @@ function prefs(r) {
   const v = r.variables || {};
   const isPublic = (srv.publicMode !== undefined) ? !!srv.publicMode : (v.nh_public_mode === 'true');
   const guestUser = String(srv.guestUsername || v.nh_guest_username || 'guest').toLowerCase();
-  if (isPublic && user.username && String(user.username).toLowerCase() === guestUser) {
+  const cachedGuest = (function () {
+    try { return JSON.parse(fs.readFileSync('/data/nh/guest-session.json')); } catch (e) { return null; }
+  })();
+  const isGuestId = cachedGuest && cachedGuest.user && cachedGuest.user.id === user.id;
+  if (isPublic && (isGuestId || String(user.name || '').toLowerCase() === guestUser)) {
     return send(r, 403, { error: 'guest cannot modify server preferences' });
   }
 
