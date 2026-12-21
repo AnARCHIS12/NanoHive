@@ -66,7 +66,7 @@
 
   function getBasePath() {
     var bp = document.documentElement.getAttribute('data-base-path') || '';
-    if (!/^\/[^/\\]*$/.test(bp) || bp === '/') return '';
+    if (!/^(\/[A-Za-z0-9._-]+)+$/.test(bp)) return '';
     return bp;
   }
 
@@ -76,8 +76,9 @@
   }
 
   function formatDuration(sec) {
-    var n = Math.floor(Number(sec) || 0);
-    if (n <= 0) return '';
+    var n = Number(sec);
+    if (!isFinite(n) || n <= 0) return '';
+    n = Math.floor(n);
     var h = Math.floor(n / 3600);
     var m = Math.floor((n % 3600) / 60);
     if (h > 0) return h + ' h ' + (m < 10 ? '0' : '') + m;
@@ -302,21 +303,49 @@
   }
   styleEl.textContent = css;
 
-  // Capture any Bearer token used by ABS 3's own requests (for admin users)
+  // Capture Bearer token only from ABS 3's own same-origin API requests
+  var rawFetch = (typeof window.fetch === 'function') ? window.fetch.bind(window) : null;
   var capturedToken = '';
+  function readAuthHeader(headers) {
+    if (!headers) return '';
+    if (typeof headers.get === 'function') return headers.get('Authorization') || headers.get('authorization') || '';
+    if (Array.isArray(headers)) {
+      for (var i = 0; i < headers.length; i++) {
+        if (headers[i] && String(headers[i][0]).toLowerCase() === 'authorization') return String(headers[i][1] || '');
+      }
+      return '';
+    }
+    var keys = Object.keys(headers);
+    for (var j = 0; j < keys.length; j++) {
+      if (keys[j].toLowerCase() === 'authorization') return String(headers[keys[j]] || '');
+    }
+    return '';
+  }
   try {
-    var origFetch = window.fetch;
-    if (typeof origFetch === 'function') {
+    if (rawFetch) {
       window.fetch = function (input, init) {
+        var urlStr = '';
+        var isSameOriginApi = false;
+        var isLogout = false;
         try {
-          var h = init && init.headers;
-          var auth = '';
-          if (h && typeof h.get === 'function') auth = h.get('Authorization') || '';
-          else if (h && h.Authorization) auth = h.Authorization;
-          else if (h && h.authorization) auth = h.authorization;
-          if (/^Bearer\s+/i.test(auth)) capturedToken = auth.replace(/^Bearer\s+/i, '').trim();
+          urlStr = (typeof input === 'string') ? input : ((input && input.url) || '');
+          var parsed = new URL(urlStr, location.origin);
+          var bp = getBasePath();
+          isSameOriginApi = (parsed.origin === location.origin) && (parsed.pathname.indexOf(bp + '/api/') === 0);
+          isLogout = (parsed.origin === location.origin) && /\/logout\/?$/.test(parsed.pathname);
+          if (isLogout) {
+            capturedToken = '';
+          } else if (isSameOriginApi) {
+            var auth = readAuthHeader(init && init.headers) || readAuthHeader(input && input.headers);
+            if (/^Bearer\s+/i.test(auth)) capturedToken = auth.replace(/^Bearer\s+/i, '').trim();
+          }
         } catch (e) {}
-        return origFetch.apply(this, arguments);
+        return rawFetch.apply(window, arguments).then(function (resp) {
+          if (isSameOriginApi && resp && (resp.status === 401 || resp.status === 403)) {
+            capturedToken = '';
+          }
+          return resp;
+        });
       };
     }
   } catch (e) {}
@@ -416,12 +445,16 @@
   }
 
   // --- Hero Carousel (ABS 3 API powered, zero innerHTML) ---
-  var heroState = { libId: '', slides: [], idx: 0, timer: null, loading: false, paused: false };
+  var heroState = { libId: '', slides: [], idx: 0, timer: null, loading: false, paused: false, failedLibId: '', failedAt: 0 };
+
+  function apiFetch(url, opts) {
+    return rawFetch ? rawFetch(url, opts) : fetch(url, opts);
+  }
 
   function resolveToken() {
     if (capturedToken) return Promise.resolve(capturedToken);
     if (!isPub) return Promise.resolve('');
-    return fetch('/_nh/api/guest-session?abs3=1', { credentials: 'same-origin' })
+    return apiFetch('/_nh/api/guest-session?abs3=1', { credentials: 'same-origin' })
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (d) { return (d && d.ok && d.session && d.session.token) ? d.session.token : ''; })
       .catch(function () { return ''; });
@@ -431,9 +464,13 @@
     var bp = getBasePath();
     return resolveToken().then(function (tok) {
       var headers = tok ? { Authorization: 'Bearer ' + tok } : {};
-      return fetch(bp + '/api/libraries/' + encodeURIComponent(libId) + '/recent-episodes?limit=6', { headers: headers, credentials: 'same-origin' })
-        .then(function (r) { return r.ok ? r.json() : null; })
+      return apiFetch(bp + '/api/libraries/' + encodeURIComponent(libId) + '/recent-episodes?limit=6', { headers: headers, credentials: 'same-origin' })
+        .then(function (r) {
+          if (r.status === 401 || r.status === 403) { capturedToken = ''; return { unauthorized: true }; }
+          return r.ok ? r.json() : null;
+        })
         .then(function (d) {
+          if (d && d.unauthorized) return [];
           var eps = (d && Array.isArray(d.episodes)) ? d.episodes : [];
           if (eps.length > 0) {
             return eps.map(function (ep) {
@@ -449,8 +486,11 @@
               };
             });
           }
-          return fetch(bp + '/api/libraries/' + encodeURIComponent(libId) + '/items?limit=6&sort=addedAt&desc=1', { headers: headers, credentials: 'same-origin' })
-            .then(function (r2) { return r2.ok ? r2.json() : null; })
+          return apiFetch(bp + '/api/libraries/' + encodeURIComponent(libId) + '/items?limit=6&sort=addedAt&desc=1', { headers: headers, credentials: 'same-origin' })
+            .then(function (r2) {
+              if (r2.status === 401 || r2.status === 403) { capturedToken = ''; return null; }
+              return r2.ok ? r2.json() : null;
+            })
             .then(function (d2) {
               var items = (d2 && Array.isArray(d2.results)) ? d2.results : [];
               return items.map(function (it) {
@@ -592,12 +632,20 @@
     var heroEl = document.getElementById('nh-abs3-hero');
     if (heroEl && heroEl.dataset.libId === libId) return;
     if (heroState.loading && heroState.libId === libId) return;
+    if (heroState.failedLibId === libId && (Date.now() - heroState.failedAt < 30000)) return;
 
     heroState.loading = true;
     heroState.libId = libId;
     fetchHeroSlides(libId).then(function (slides) {
+      if (heroState.libId !== libId) return;
       heroState.loading = false;
-      if (!slides.length || !mountTarget.isConnected) return;
+      if (!slides.length || !mountTarget.isConnected) {
+        heroState.failedLibId = libId;
+        heroState.failedAt = Date.now();
+        return;
+      }
+      heroState.failedLibId = '';
+      heroState.failedAt = 0;
       heroState.slides = slides;
       heroState.idx = 0;
 
