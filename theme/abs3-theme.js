@@ -1,4 +1,4 @@
-/* NanoHive ABS - ABS 3 (React/Next.js) Theme & Hero Adapter  v1.2.0 */
+/* NanoHive ABS - ABS 3 (React/Next.js) Theme & Hero Adapter  v1.3.0 */
 (function () {
   'use strict';
   if (!window.__NH_ABS3) return;
@@ -36,7 +36,41 @@
     wine:    { canvas: '#1a1014', rail: '#140c0f', raised: '#281820', border: '#3e2532', rgb: '26, 16, 20',  appbar: 'rgba(20, 12, 15, 0.80)' }
   };
 
+  function readUserSettings() {
+    var out = {};
+    try {
+      var tok = localStorage.getItem('token') || '';
+      var uid = '';
+      if (tok) {
+        var part = tok.split('.')[1];
+        if (part) {
+          var dec = atob(part.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((part.length + 3) % 4));
+          var m = /"(?:userId|sub)"\s*:\s*"([^"]+)"/.exec(dec);
+          if (m) uid = m[1];
+        }
+      }
+      if (!uid) {
+        var vx = JSON.parse(localStorage.getItem('vuex') || '{}');
+        uid = (vx && vx.user && vx.user.user && vx.user.user.id) || '';
+      }
+      var keys = [];
+      if (uid) keys.push('nh-settings:' + uid);
+      keys.push('nh-settings');
+      for (var i = 0; i < keys.length; i++) {
+        var raw = localStorage.getItem(keys[i]);
+        if (raw) {
+          var parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === 'object') { out = parsed; break; }
+        }
+      }
+    } catch (e) {}
+    return out;
+  }
+
+  var USR = readUserSettings();
+
   function pick(key) {
+    if (USR[key] !== undefined && USR[key] !== null && USR[key] !== '') return USR[key];
     if (SRV[key] !== undefined && SRV[key] !== null && SRV[key] !== '') return SRV[key];
     if (CFG[key] !== undefined && CFG[key] !== null && CFG[key] !== '') return CFG[key];
     return DEFAULTS[key];
@@ -85,32 +119,40 @@
     return Math.max(1, m) + ' min';
   }
 
-  var baseThemeKey = String(pick('baseTheme') || 'warm').toLowerCase();
-  var palette = Object.prototype.hasOwnProperty.call(THEMES, baseThemeKey) ? THEMES[baseThemeKey] : THEMES.warm;
-  var accent = safeHex(pick('accentColor'), '#e0c27a');
-  var accentSoft = hexToRgba(accent, 0.14);
-  var accentGlow = hexToRgba(accent, 0.28);
-  var accentBorder = hexToRgba(accent, 0.42);
-  var mainFont = safeFont(pick('mainFont'));
-  var fontScaleNum = parseFloat(pick('fontScale'));
-  if (!isFinite(fontScaleNum) || fontScaleNum < 0.7 || fontScaleNum > 1.6) fontScaleNum = 1.0;
+  var baseThemeKey, palette, accent, accentSoft, accentGlow, accentBorder, mainFont, fontScaleNum;
+  var appName, showLogoText, customLogoUrl, resolvedLogoUrl, faviconUrl, themeVersion, showHero, carouselSeconds, isPub;
 
-  var appName = String(pick('appName') || '').trim();
-  var showLogoText = pick('showLogoText') !== false && pick('showLogoText') !== 'false';
-  var customLogoUrl = safeImageUrl(pick('logoUrl'));
-  var resolvedLogoUrl = customLogoUrl || '/_nh/logo.png';
-  var faviconUrl = customLogoUrl || '/_nh/favicon.png';
-  var themeVersion = String(pick('themeVersion') || 'v2.8.3').replace(/[^a-zA-Z0-9._-]/g, '') || 'v2.8.3';
-  var showHero = pick('showHeroCarousel') !== false && pick('showHeroCarousel') !== 'false';
-  var carouselSeconds = parseInt(pick('carouselTiming'), 10);
-  if (!isFinite(carouselSeconds) || carouselSeconds < 0) carouselSeconds = 15;
-  var isPub = pick('publicMode') === true || pick('publicMode') === 'true';
+  function recomputeThemeVars() {
+    baseThemeKey = String(pick('baseTheme') || 'warm').toLowerCase();
+    palette = Object.prototype.hasOwnProperty.call(THEMES, baseThemeKey) ? THEMES[baseThemeKey] : THEMES.warm;
+    accent = safeHex(pick('accentColor'), '#e0c27a');
+    accentSoft = hexToRgba(accent, 0.14);
+    accentGlow = hexToRgba(accent, 0.28);
+    accentBorder = hexToRgba(accent, 0.42);
+    mainFont = safeFont(pick('mainFont'));
+    fontScaleNum = parseFloat(pick('fontScale'));
+    if (!isFinite(fontScaleNum) || fontScaleNum < 0.7 || fontScaleNum > 1.6) fontScaleNum = 1.0;
+
+    appName = String(pick('appName') || '').trim();
+    showLogoText = pick('showLogoText') !== false && pick('showLogoText') !== 'false';
+    customLogoUrl = safeImageUrl(pick('logoUrl'));
+    resolvedLogoUrl = customLogoUrl || '/_nh/logo.png';
+    faviconUrl = customLogoUrl || '/_nh/favicon.png';
+    themeVersion = String(pick('themeVersion') || 'v2.8.3').replace(/[^a-zA-Z0-9._-]/g, '') || 'v2.8.3';
+    showHero = pick('showHeroCarousel') !== false && pick('showHeroCarousel') !== 'false';
+    carouselSeconds = parseInt(pick('carouselTiming'), 10);
+    if (!isFinite(carouselSeconds) || carouselSeconds < 0) carouselSeconds = 15;
+    isPub = pick('publicMode') === true || pick('publicMode') === 'true';
+  }
+
+  recomputeThemeVars();
 
   var root = document.documentElement;
   root.classList.add('nh-abs3-themed');
   root.classList.remove('nh-off');
 
-  var css = [
+  function buildCss() {
+    return [
     ':root, html.theme-dark, html.nh-abs3-themed {',
     '  --nh-canvas: ' + palette.canvas + ';',
     '  --nh-rail: ' + palette.rail + ';',
@@ -191,9 +233,10 @@
     '  background-color: ' + palette.rail + ' !important; border-top: 1px solid ' + palette.border + ' !important;',
     '}',
     'html.nh-abs3-themed .nh-abs3-version {',
-    '  display: block; margin-top: 4px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;',
-    '  font-size: 0.62rem; line-height: 1.2; text-align: center; color: ' + accent + ' !important;',
-    '  opacity: 0.9; text-decoration: none !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;',
+    '  display: flex; flex-direction: column; align-items: center; justify-content: center;',
+    '  margin-top: 5px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;',
+    '  font-size: 0.56rem; line-height: 1.15; text-align: center; color: ' + accent + ' !important;',
+    '  opacity: 0.92; text-decoration: none !important; white-space: normal;',
     '}',
     'html.nh-abs3-themed .nh-abs3-version:hover { opacity: 1; text-decoration: underline !important; }',
     'html.nh-abs3-themed [cy-id="MediaCard"] [cy-id="covers-area"], html.nh-abs3-themed [cy-id="card"] {',
@@ -294,14 +337,19 @@
     '  .nh-hero-nav { display: none; }',
     '}'
   ].join('\n');
-
-  var styleEl = document.getElementById('nh-abs3-style');
-  if (!styleEl) {
-    styleEl = document.createElement('style');
-    styleEl.id = 'nh-abs3-style';
-    (document.head || root).appendChild(styleEl);
   }
-  styleEl.textContent = css;
+
+  function applyThemeStyles() {
+    var styleEl = document.getElementById('nh-abs3-style');
+    if (!styleEl) {
+      styleEl = document.createElement('style');
+      styleEl.id = 'nh-abs3-style';
+      (document.head || root).appendChild(styleEl);
+    }
+    styleEl.textContent = buildCss();
+  }
+
+  applyThemeStyles();
 
   // Capture Bearer token only from ABS 3's own same-origin API requests
   var rawFetch = (typeof window.fetch === 'function') ? window.fetch.bind(window) : null;
@@ -391,7 +439,12 @@
       verLink.href = 'https://github.com/AnARCHIS12/NanoHive/releases';
       verLink.target = '_blank';
       verLink.rel = 'noopener noreferrer';
-      verLink.textContent = 'NanoHive ' + themeVersion;
+      var verLine1 = document.createElement('span');
+      verLine1.textContent = 'NanoHive';
+      var verLine2 = document.createElement('span');
+      verLine2.textContent = themeVersion;
+      verLink.appendChild(verLine1);
+      verLink.appendChild(verLine2);
       verLink.title = 'NanoHive ' + themeVersion;
       footer.appendChild(verLink);
     }
@@ -451,12 +504,35 @@
     return rawFetch ? rawFetch(url, opts) : fetch(url, opts);
   }
 
+  // Sync user's saved NanoHive preferences from /_nh/api/prefs (restores red/black theme, etc.)
+  var prefsSynced = false;
+  function syncRemotePrefs(tok) {
+    if (prefsSynced || !tok) return;
+    prefsSynced = true;
+    apiFetch('/_nh/api/prefs', { headers: { Authorization: 'Bearer ' + tok }, credentials: 'same-origin' })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) {
+        if (d && d.settings && typeof d.settings === 'object') {
+          USR = d.settings;
+          recomputeThemeVars();
+          applyThemeStyles();
+          try { applyFavicon(); } catch (e) {}
+          try { applyBranding(); } catch (e) {}
+        }
+      })
+      .catch(function () {});
+  }
+
   function resolveToken() {
-    if (capturedToken) return Promise.resolve(capturedToken);
+    if (capturedToken) { syncRemotePrefs(capturedToken); return Promise.resolve(capturedToken); }
     if (!isPub) return Promise.resolve('');
     return apiFetch('/_nh/api/guest-session?abs3=1', { credentials: 'same-origin' })
       .then(function (r) { return r.ok ? r.json() : null; })
-      .then(function (d) { return (d && d.ok && d.session && d.session.token) ? d.session.token : ''; })
+      .then(function (d) {
+        var t = (d && d.ok && d.session && d.session.token) ? d.session.token : '';
+        if (t) syncRemotePrefs(t);
+        return t;
+      })
       .catch(function () { return ''; });
   }
 
@@ -614,23 +690,33 @@
     }
   }
 
+  function removeHero() {
+    try {
+      var old = document.getElementById('nh-abs3-hero');
+      if (old && old.parentNode) old.parentNode.removeChild(old);
+    } catch (e) {}
+    clearHeroTimer();
+  }
+
   function ensureHero() {
     if (!showHero) return;
     var m = location.pathname.match(/\/library\/([A-Za-z0-9-]+)\/?$/);
     if (!m) {
-      var old = document.getElementById('nh-abs3-hero');
-      if (old && old.parentNode) old.parentNode.removeChild(old);
-      clearHeroTimer();
+      removeHero();
       return;
     }
     var libId = m[1];
     var toolbar = document.querySelector('[cy-id="library-toolbar"]');
-    if (!toolbar || !toolbar.nextElementSibling) return;
+    if (!toolbar || !toolbar.parentNode || !toolbar.nextElementSibling) return;
     var scroller = toolbar.nextElementSibling;
-    var mountTarget = scroller.querySelector('.pb-20') || scroller.firstElementChild || scroller;
+    // Mount inside an isolated sibling element inside the page scroller? No, place right
+    // BEFORE the React-managed .pb-20 node as a sibling inside `scroller` so React
+    // reconciliation of library tabs (/library/:id <-> /library/:id/bookshelf) never collides.
+    var mountParent = scroller;
+    var mountBefore = scroller.firstElementChild;
 
     var heroEl = document.getElementById('nh-abs3-hero');
-    if (heroEl && heroEl.dataset.libId === libId) return;
+    if (heroEl && heroEl.dataset.libId === libId && heroEl.parentNode === mountParent) return;
     if (heroState.loading && heroState.libId === libId) return;
     if (heroState.failedLibId === libId && (Date.now() - heroState.failedAt < 30000)) return;
 
@@ -639,7 +725,7 @@
     fetchHeroSlides(libId).then(function (slides) {
       if (heroState.libId !== libId) return;
       heroState.loading = false;
-      if (!slides.length || !mountTarget.isConnected) {
+      if (!slides.length || !mountParent.isConnected) {
         heroState.failedLibId = libId;
         heroState.failedAt = Date.now();
         return;
@@ -658,7 +744,11 @@
         el.onmouseleave = function () { heroState.paused = false; };
       }
       el.dataset.libId = libId;
-      mountTarget.insertBefore(el, mountTarget.firstChild);
+      try {
+        mountParent.insertBefore(el, mountBefore || null);
+      } catch (ie) {
+        try { mountParent.insertBefore(el, mountParent.firstChild); } catch (ie2) { return; }
+      }
       renderHero(el);
 
       clearHeroTimer();
@@ -671,6 +761,27 @@
       }
     });
   }
+
+  // Cleanly remove hero on SPA navigation before React reconciles the new tab/page
+  try {
+    ['pushState', 'replaceState'].forEach(function (fn) {
+      var orig = history[fn];
+      if (typeof orig === 'function') {
+        history[fn] = function () {
+          var ret = orig.apply(this, arguments);
+          setTimeout(function () {
+            if (!/\/library\/[A-Za-z0-9-]+\/?$/.test(location.pathname)) removeHero();
+            scheduleApply();
+          }, 0);
+          return ret;
+        };
+      }
+    });
+    window.addEventListener('popstate', function () {
+      if (!/\/library\/[A-Za-z0-9-]+\/?$/.test(location.pathname)) removeHero();
+      scheduleApply();
+    });
+  } catch (e) {}
 
   var pendingTimer = null;
   function scheduleApply() {
