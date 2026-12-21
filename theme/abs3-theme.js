@@ -142,7 +142,7 @@
     showLogoText = pick('showLogoText') !== false && pick('showLogoText') !== 'false';
     customLogoUrl = safeImageUrl(pick('logoUrl'));
     resolvedLogoUrl = customLogoUrl || '/_nh/logo.png';
-    faviconUrl = customLogoUrl || '/_nh/favicon.png';
+    faviconUrl = resolvedLogoUrl;
     themeVersion = String(pick('themeVersion') || 'v2.8.3').replace(/[^a-zA-Z0-9._-]/g, '') || 'v2.8.3';
     showHero = pick('showHeroCarousel') !== false && pick('showHeroCarousel') !== 'false';
     carouselSeconds = parseInt(pick('carouselTiming'), 10);
