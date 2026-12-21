@@ -478,6 +478,13 @@
       a.className = 'nh-abs3-signin';
       a.href = getBasePath() + '/login?admin=1';
       a.textContent = 'Connexion';
+      a.onclick = function (ev) {
+        ev.preventDefault();
+        var bp = getBasePath();
+        var goLogin = function () { location.assign(bp + '/login?admin=1'); };
+        apiFetch(bp + '/logout', { method: 'POST', credentials: 'same-origin' })
+          .then(goLogin, goLogin);
+      };
       header.appendChild(a);
     }
 
