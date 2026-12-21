@@ -1,4 +1,4 @@
-/* NanoHive ABS - ABS 3 (React/Next.js) Theme & Hero Adapter  v1.3.0 */
+/* NanoHive ABS - ABS 3 (React/Next.js) Theme & Hero Adapter  v1.4.0 */
 (function () {
   'use strict';
   if (!window.__NH_ABS3) return;
@@ -235,8 +235,8 @@
     'html.nh-abs3-themed .nh-abs3-version {',
     '  display: flex; flex-direction: column; align-items: center; justify-content: center;',
     '  margin-top: 5px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;',
-    '  font-size: 0.56rem; line-height: 1.15; text-align: center; color: ' + accent + ' !important;',
-    '  opacity: 0.92; text-decoration: none !important; white-space: normal;',
+    '  font-size: 0.62rem; font-weight: 600; line-height: 1.2; text-align: center; color: ' + accent + ' !important;',
+    '  opacity: 1; text-decoration: none !important; white-space: normal;',
     '}',
     'html.nh-abs3-themed .nh-abs3-version:hover { opacity: 1; text-decoration: underline !important; }',
     'html.nh-abs3-themed [cy-id="MediaCard"] [cy-id="covers-area"], html.nh-abs3-themed [cy-id="card"] {',
@@ -269,11 +269,15 @@
     '  transition: background-color 0.15s ease;',
     '}',
     'html.nh-abs3-themed .nh-abs3-signin:hover { background: ' + accentGlow + ' !important; }',
-    /* Hero Carousel */
+    /* Hero Carousel (mounted on document.body, outside React tree to avoid removeChild crashes) */
+    'html.nh-abs3-hero-on [cy-id="library-toolbar"] + div {',
+    '  padding-top: var(--nh-hero-offset, 280px) !important;',
+    '}',
     '.nh-hero-wrap {',
-    '  position: relative; margin: 18px 20px 8px; border-radius: 18px; overflow: hidden;',
+    '  position: fixed; z-index: 25; border-radius: 18px; overflow: hidden;',
     '  border: 1px solid ' + palette.border + '; background: ' + palette.rail + ';',
-    '  box-shadow: 0 22px 54px rgba(0, 0, 0, 0.48); min-height: 250px;',
+    '  box-shadow: 0 22px 54px rgba(0, 0, 0, 0.48); min-height: 244px;',
+    '  box-sizing: border-box; will-change: transform;',
     '}',
     '.nh-hero-bg {',
     '  position: absolute; inset: -24px; background-size: cover; background-position: center;',
@@ -497,8 +501,8 @@
     }
   }
 
-  // --- Hero Carousel (ABS 3 API powered, zero innerHTML) ---
-  var heroState = { libId: '', slides: [], idx: 0, timer: null, loading: false, paused: false, failedLibId: '', failedAt: 0 };
+  // --- Hero Carousel (ABS 3 API powered, mounted on document.body outside React tree) ---
+  var heroState = { libId: '', slides: [], idx: 0, timer: null, loading: false, paused: false, failedLibId: '', failedAt: 0, scroller: null, scrollHandler: null };
 
   function apiFetch(url, opts) {
     return rawFetch ? rawFetch(url, opts) : fetch(url, opts);
@@ -690,33 +694,73 @@
     }
   }
 
-  function removeHero() {
-    try {
-      var old = document.getElementById('nh-abs3-hero');
-      if (old && old.parentNode) old.parentNode.removeChild(old);
-    } catch (e) {}
+  function hideHero() {
+    root.classList.remove('nh-abs3-hero-on');
+    var el = document.getElementById('nh-abs3-hero');
+    if (el) el.style.display = 'none';
+    if (heroState.scroller && heroState.scrollHandler) {
+      try { heroState.scroller.removeEventListener('scroll', heroState.scrollHandler); } catch (e) {}
+      heroState.scroller = null;
+      heroState.scrollHandler = null;
+    }
     clearHeroTimer();
   }
 
+  function positionHero(el, toolbar, scroller) {
+    if (!el || !toolbar || !scroller) return;
+    var tbRect = toolbar.getBoundingClientRect();
+    var scRect = scroller.getBoundingClientRect();
+    var hMargin = window.innerWidth <= 720 ? 12 : 20;
+    var topMargin = 16;
+    var scrollTop = scroller.scrollTop || 0;
+    var topPx = tbRect.bottom + topMargin - scrollTop;
+    var widthPx = Math.max(240, scRect.width - hMargin * 2);
+    el.style.left = (scRect.left + hMargin) + 'px';
+    el.style.width = widthPx + 'px';
+    el.style.top = topPx + 'px';
+    // Clip the hero cleanly below the toolbar as the user scrolls down
+    var overlap = Math.max(0, tbRect.bottom - topPx);
+    if (overlap > 0) {
+      el.style.clipPath = 'inset(' + overlap + 'px 0 0 0 round 18px)';
+    } else {
+      el.style.clipPath = 'none';
+    }
+    var h = el.offsetHeight || 250;
+    if (overlap >= h + 8) {
+      el.style.visibility = 'hidden';
+    } else {
+      el.style.visibility = 'visible';
+    }
+    root.style.setProperty('--nh-hero-offset', (h + topMargin + 8) + 'px');
+  }
+
   function ensureHero() {
-    if (!showHero) return;
+    if (!showHero) { hideHero(); return; }
     var m = location.pathname.match(/\/library\/([A-Za-z0-9-]+)\/?$/);
     if (!m) {
-      removeHero();
+      hideHero();
       return;
     }
     var libId = m[1];
     var toolbar = document.querySelector('[cy-id="library-toolbar"]');
-    if (!toolbar || !toolbar.parentNode || !toolbar.nextElementSibling) return;
+    if (!toolbar || !toolbar.nextElementSibling || !document.body) return;
     var scroller = toolbar.nextElementSibling;
-    // Mount inside an isolated sibling element inside the page scroller? No, place right
-    // BEFORE the React-managed .pb-20 node as a sibling inside `scroller` so React
-    // reconciliation of library tabs (/library/:id <-> /library/:id/bookshelf) never collides.
-    var mountParent = scroller;
-    var mountBefore = scroller.firstElementChild;
 
-    var heroEl = document.getElementById('nh-abs3-hero');
-    if (heroEl && heroEl.dataset.libId === libId && heroEl.parentNode === mountParent) return;
+    var existing = document.getElementById('nh-abs3-hero');
+    if (existing && existing.dataset.libId === libId && heroState.slides.length > 0) {
+      existing.style.display = 'block';
+      root.classList.add('nh-abs3-hero-on');
+      positionHero(existing, toolbar, scroller);
+      if (heroState.scroller !== scroller) {
+        if (heroState.scroller && heroState.scrollHandler) {
+          try { heroState.scroller.removeEventListener('scroll', heroState.scrollHandler); } catch (e) {}
+        }
+        heroState.scroller = scroller;
+        heroState.scrollHandler = function () { positionHero(existing, toolbar, scroller); };
+        scroller.addEventListener('scroll', heroState.scrollHandler, { passive: true });
+      }
+      return;
+    }
     if (heroState.loading && heroState.libId === libId) return;
     if (heroState.failedLibId === libId && (Date.now() - heroState.failedAt < 30000)) return;
 
@@ -725,7 +769,9 @@
     fetchHeroSlides(libId).then(function (slides) {
       if (heroState.libId !== libId) return;
       heroState.loading = false;
-      if (!slides.length || !mountParent.isConnected) {
+      var curMatch = location.pathname.match(/\/library\/([A-Za-z0-9-]+)\/?$/);
+      if (!curMatch || curMatch[1] !== libId) return;
+      if (!slides.length || !document.body) {
         heroState.failedLibId = libId;
         heroState.failedAt = Date.now();
         return;
@@ -742,19 +788,29 @@
         el.className = 'nh-hero-wrap';
         el.onmouseenter = function () { heroState.paused = true; };
         el.onmouseleave = function () { heroState.paused = false; };
+        document.body.appendChild(el);
       }
       el.dataset.libId = libId;
-      try {
-        mountParent.insertBefore(el, mountBefore || null);
-      } catch (ie) {
-        try { mountParent.insertBefore(el, mountParent.firstChild); } catch (ie2) { return; }
-      }
+      el.style.display = 'block';
       renderHero(el);
+      root.classList.add('nh-abs3-hero-on');
+
+      var tbNow = document.querySelector('[cy-id="library-toolbar"]');
+      var scNow = tbNow && tbNow.nextElementSibling;
+      if (tbNow && scNow) {
+        positionHero(el, tbNow, scNow);
+        if (heroState.scroller && heroState.scrollHandler) {
+          try { heroState.scroller.removeEventListener('scroll', heroState.scrollHandler); } catch (e) {}
+        }
+        heroState.scroller = scNow;
+        heroState.scrollHandler = function () { positionHero(el, tbNow, scNow); };
+        scNow.addEventListener('scroll', heroState.scrollHandler, { passive: true });
+      }
 
       clearHeroTimer();
       if (carouselSeconds > 0 && slides.length > 1) {
         heroState.timer = setInterval(function () {
-          if (heroState.paused || !el.isConnected) return;
+          if (heroState.paused || el.style.display === 'none') return;
           heroState.idx = (heroState.idx + 1) % heroState.slides.length;
           renderHero(el);
         }, carouselSeconds * 1000);
@@ -762,7 +818,14 @@
     });
   }
 
-  // Cleanly remove hero on SPA navigation before React reconciles the new tab/page
+  window.addEventListener('resize', function () {
+    var el = document.getElementById('nh-abs3-hero');
+    var tb = document.querySelector('[cy-id="library-toolbar"]');
+    var sc = tb && tb.nextElementSibling;
+    if (el && el.style.display !== 'none' && tb && sc) positionHero(el, tb, sc);
+  }, { passive: true });
+
+  // Hide hero immediately on SPA navigation (never mutate React DOM nodes)
   try {
     ['pushState', 'replaceState'].forEach(function (fn) {
       var orig = history[fn];
@@ -770,7 +833,7 @@
         history[fn] = function () {
           var ret = orig.apply(this, arguments);
           setTimeout(function () {
-            if (!/\/library\/[A-Za-z0-9-]+\/?$/.test(location.pathname)) removeHero();
+            if (!/\/library\/[A-Za-z0-9-]+\/?$/.test(location.pathname)) hideHero();
             scheduleApply();
           }, 0);
           return ret;
@@ -778,7 +841,7 @@
       }
     });
     window.addEventListener('popstate', function () {
-      if (!/\/library\/[A-Za-z0-9-]+\/?$/.test(location.pathname)) removeHero();
+      if (!/\/library\/[A-Za-z0-9-]+\/?$/.test(location.pathname)) hideHero();
       scheduleApply();
     });
   } catch (e) {}
