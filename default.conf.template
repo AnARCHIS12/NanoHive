@@ -209,6 +209,8 @@ server {
     # Per-user theme preferences
     location = /_nh/api/prefs {
         auth_request /_nh/api/whoami;
+        set $nh_public_mode "${NH_PUBLIC_MODE}";
+        set $nh_guest_username "${NH_GUEST_USERNAME}";
         client_max_body_size 32k;
         client_body_buffer_size 32k;
         js_content nh_ratings.prefs;
