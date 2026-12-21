@@ -501,6 +501,17 @@ function prefs(r) {
     return send(r, 405, { error: 'method not allowed' });
   }
 
+  // In Public Mode, prevent anonymous guest visitors from overwriting shared guest preferences.
+  const srv = (function () {
+    try { return JSON.parse(fs.readFileSync('/data/nh/server-config.json')); } catch (e) { return {}; }
+  })();
+  const v = r.variables || {};
+  const isPublic = (srv.publicMode !== undefined) ? !!srv.publicMode : (v.nh_public_mode === 'true');
+  const guestUser = String(srv.guestUsername || v.nh_guest_username || 'guest').toLowerCase();
+  if (isPublic && user.username && String(user.username).toLowerCase() === guestUser) {
+    return send(r, 403, { error: 'guest cannot modify server preferences' });
+  }
+
   let body;
   try { body = JSON.parse(r.requestText || '{}'); } catch (e) { return send(r, 400, { error: 'bad json' }); }
   const settings = body && body.settings;

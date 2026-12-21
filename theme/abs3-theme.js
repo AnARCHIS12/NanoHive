@@ -1,4 +1,4 @@
-/* NanoHive ABS - ABS 3 (React/Next.js) Theme & Hero Adapter  v1.4.0 */
+/* NanoHive ABS - ABS 3 (React/Next.js) Theme, Hero & Settings Adapter  v1.5.0 */
 (function () {
   'use strict';
   if (!window.__NH_ABS3) return;
@@ -45,7 +45,7 @@
         var part = tok.split('.')[1];
         if (part) {
           var dec = atob(part.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((part.length + 3) % 4));
-          var m = /"(?:userId|sub)"\s*:\s*"([^"]+)"/.exec(dec);
+          var m = /"(?:userId|sub|id)"\s*:\s*"([^"]+)"/.exec(dec);
           if (m) uid = m[1];
         }
       }
@@ -69,11 +69,16 @@
 
   var USR = readUserSettings();
 
-  function pick(key) {
-    if (USR[key] !== undefined && USR[key] !== null && USR[key] !== '') return USR[key];
+  function pickServerOnly(key) {
     if (SRV[key] !== undefined && SRV[key] !== null && SRV[key] !== '') return SRV[key];
     if (CFG[key] !== undefined && CFG[key] !== null && CFG[key] !== '') return CFG[key];
     return DEFAULTS[key];
+  }
+
+  function pick(key) {
+    if (key === 'publicMode' || key === 'guestUsername') return pickServerOnly(key);
+    if (USR[key] !== undefined && USR[key] !== null && USR[key] !== '') return USR[key];
+    return pickServerOnly(key);
   }
 
   function hexToRgba(hex, alpha) {
@@ -341,7 +346,48 @@
     '  .nh-hero-inner { flex-direction: column; align-items: flex-start; padding: 18px 20px 32px; gap: 14px; }',
     '  .nh-hero-cover { width: 112px; height: 112px; min-width: 112px; }',
     '  .nh-hero-nav { display: none; }',
-    '}'
+    '}',
+    /* Theme Customizer Panel (admin / non-guest only, mounted on document.body) */
+    '#nh-abs3-theme-btn {',
+    '  position: fixed; right: 18px; bottom: 68px; z-index: 90;',
+    '  display: inline-flex; align-items: center; gap: 6px;',
+    '  padding: 8px 14px; border-radius: 999px; cursor: pointer;',
+    '  font-size: 0.78rem; font-weight: 700; letter-spacing: 0.02em;',
+    '  color: ' + accent + '; background: ' + palette.rail + ';',
+    '  border: 1px solid ' + accentBorder + ';',
+    '  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5);',
+    '  transition: transform 0.15s ease, background-color 0.15s ease;',
+    '}',
+    '#nh-abs3-theme-btn:hover { transform: translateY(-2px); background: ' + palette.raised + '; }',
+    '#nh-abs3-theme-panel {',
+    '  position: fixed; right: 18px; bottom: 114px; z-index: 95;',
+    '  width: 310px; max-width: calc(100vw - 36px); max-height: calc(100vh - 160px);',
+    '  overflow-y: auto; padding: 16px; border-radius: 16px;',
+    '  background: ' + palette.rail + '; color: #f4efe6;',
+    '  border: 1px solid ' + palette.border + ';',
+    '  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);',
+    '  display: flex; flex-direction: column; gap: 12px;',
+    '  font-size: 0.84rem;',
+    '}',
+    '.nh-tp-head { display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid ' + palette.border + '; padding-bottom: 8px; }',
+    '.nh-tp-title { margin: 0; font-size: 0.95rem; font-weight: 700; color: ' + accent + '; }',
+    '.nh-tp-close { background: transparent; border: 0; color: #c8beae; font-size: 1.2rem; cursor: pointer; padding: 0 4px; }',
+    '.nh-tp-close:hover { color: #f4efe6; }',
+    '.nh-tp-field { display: flex; flex-direction: column; gap: 5px; }',
+    '.nh-tp-field label { font-size: 0.74rem; color: #c8beae; font-weight: 600; }',
+    '.nh-tp-field input[type="text"], .nh-tp-field input[type="number"], .nh-tp-field select {',
+    '  width: 100%; box-sizing: border-box; padding: 7px 10px; border-radius: 8px;',
+    '  border: 1px solid ' + palette.border + '; background: ' + palette.raised + '; color: #f4efe6; font-size: 0.82rem;',
+    '}',
+    '.nh-tp-row { display: flex; align-items: center; gap: 8px; }',
+    '.nh-tp-check { display: flex; align-items: center; gap: 8px; font-size: 0.8rem; color: #f4efe6; cursor: pointer; }',
+    '.nh-tp-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 6px; border-top: 1px solid ' + palette.border + '; }',
+    '.nh-tp-save {',
+    '  padding: 8px 16px; border-radius: 999px; border: 0; cursor: pointer;',
+    '  background: ' + accent + '; color: #16130f; font-weight: 700; font-size: 0.8rem;',
+    '}',
+    '.nh-tp-save:hover { filter: brightness(1.06); }',
+    '.nh-tp-status { font-size: 0.74rem; color: #c8beae; min-height: 1em; }'
   ].join('\n');
   }
 
@@ -389,6 +435,8 @@
           isLogout = (parsed.origin === location.origin) && /\/logout\/?$/.test(parsed.pathname);
           if (isLogout) {
             capturedToken = '';
+            USR = {};
+            prefsSynced = false;
           } else if (isSameOriginApi) {
             var auth = readAuthHeader(init && init.headers) || readAuthHeader(input && input.headers);
             if (/^Bearer\s+/i.test(auth)) capturedToken = auth.replace(/^Bearer\s+/i, '').trim();
@@ -472,6 +520,7 @@
     var acctName = acctLabel ? (acctLabel.textContent || '').trim().toLowerCase() : '';
     var isGuestSession = isPub && (!acctName || acctName === guestUser);
     root.classList.toggle('nh-abs3-guest', isGuestSession);
+    syncCustomizerVisibility(isGuestSession || isLoginPage);
     if (isPub && !isLoginPage && !document.getElementById('nh-abs3-signin')) {
       var a = document.createElement('a');
       a.id = 'nh-abs3-signin';
@@ -867,6 +916,199 @@
       scheduleApply();
     });
   } catch (e) {}
+
+  // --- Theme Customizer Panel (non-guest only, zero innerHTML, mounted on document.body) ---
+  var FONTS = ['system-ui', 'Spectral', 'Inter', 'Merriweather', 'Lora', 'Montserrat', 'Nunito', 'Ubuntu', 'Playfair Display', 'Fira Sans', 'Work Sans', 'Quicksand'];
+  function savePrefs(nextSettings, statusEl) {
+    USR = nextSettings;
+    recomputeThemeVars();
+    applyThemeStyles();
+    try { applyFavicon(); } catch (e) {}
+    try { applyBranding(); } catch (e) {}
+    try { ensureHero(); } catch (e) {}
+
+    var savedKey = 'nh-settings';
+    try {
+      var tok = capturedToken || localStorage.getItem('token') || '';
+      if (tok) {
+        var part = tok.split('.')[1];
+        if (part) {
+          var dec = atob(part.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((part.length + 3) % 4));
+          var m = /"(?:userId|sub|id)"\s*:\s*"([^"]+)"/.exec(dec);
+          if (m) savedKey = 'nh-settings:' + m[1];
+        }
+      }
+      localStorage.setItem(savedKey, JSON.stringify(nextSettings));
+    } catch (e) {}
+
+    if (capturedToken) {
+      apiFetch('/_nh/api/prefs', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + capturedToken },
+        credentials: 'same-origin',
+        body: JSON.stringify({ ts: Date.now(), settings: nextSettings })
+      }).then(function (r) {
+        if (statusEl) statusEl.textContent = r.ok ? 'Enregistré sur le serveur' : 'Enregistré en local';
+      }).catch(function () {
+        if (statusEl) statusEl.textContent = 'Enregistré en local';
+      });
+    } else if (statusEl) {
+      statusEl.textContent = 'Enregistré en local';
+    }
+  }
+
+  function toggleThemePanel() {
+    var existing = document.getElementById('nh-abs3-theme-panel');
+    if (existing) { existing.parentNode.removeChild(existing); return; }
+    if (!document.body) return;
+
+    var panel = document.createElement('div');
+    panel.id = 'nh-abs3-theme-panel';
+
+    var head = document.createElement('div');
+    head.className = 'nh-tp-head';
+    var h = document.createElement('h3');
+    h.className = 'nh-tp-title';
+    h.textContent = 'Thème NanoHive';
+    var closeBtn = document.createElement('button');
+    closeBtn.type = 'button';
+    closeBtn.className = 'nh-tp-close';
+    closeBtn.setAttribute('aria-label', 'Fermer');
+    closeBtn.textContent = '\u00d7';
+    closeBtn.onclick = function () { if (panel.parentNode) panel.parentNode.removeChild(panel); };
+    head.appendChild(h);
+    head.appendChild(closeBtn);
+    panel.appendChild(head);
+
+    function makeField(labelText) {
+      var wrap = document.createElement('div');
+      wrap.className = 'nh-tp-field';
+      var lbl = document.createElement('label');
+      lbl.textContent = labelText;
+      wrap.appendChild(lbl);
+      panel.appendChild(wrap);
+      return wrap;
+    }
+
+    var themeWrap = makeField('Palette de base');
+    var themeSel = document.createElement('select');
+    Object.keys(THEMES).forEach(function (k) {
+      var opt = document.createElement('option');
+      opt.value = k;
+      opt.textContent = k;
+      if (k === baseThemeKey) opt.selected = true;
+      themeSel.appendChild(opt);
+    });
+    themeWrap.appendChild(themeSel);
+
+    var accWrap = makeField('Couleur d\'accent');
+    var accRow = document.createElement('div');
+    accRow.className = 'nh-tp-row';
+    var accPick = document.createElement('input');
+    accPick.type = 'color';
+    accPick.value = accent;
+    var accTxt = document.createElement('input');
+    accTxt.type = 'text';
+    accTxt.value = accent;
+    accPick.oninput = function () { accTxt.value = accPick.value; };
+    accTxt.oninput = function () { if (/^#[a-f\d]{6}$/i.test(accTxt.value.trim())) accPick.value = accTxt.value.trim(); };
+    accRow.appendChild(accPick);
+    accRow.appendChild(accTxt);
+    accWrap.appendChild(accRow);
+
+    var nameWrap = makeField('Nom affiché');
+    var nameInp = document.createElement('input');
+    nameInp.type = 'text';
+    nameInp.value = appName;
+    nameWrap.appendChild(nameInp);
+
+    var fontWrap = makeField('Police principale');
+    var fontSel = document.createElement('select');
+    FONTS.forEach(function (f) {
+      var opt = document.createElement('option');
+      opt.value = f;
+      opt.textContent = f;
+      if (f.toLowerCase() === mainFont.toLowerCase()) opt.selected = true;
+      fontSel.appendChild(opt);
+    });
+    fontWrap.appendChild(fontSel);
+
+    var scaleWrap = makeField('Taille du texte (0.8 - 1.3)');
+    var scaleInp = document.createElement('input');
+    scaleInp.type = 'number';
+    scaleInp.min = '0.8';
+    scaleInp.max = '1.3';
+    scaleInp.step = '0.05';
+    scaleInp.value = String(fontScaleNum);
+    scaleWrap.appendChild(scaleInp);
+
+    var heroLbl = document.createElement('label');
+    heroLbl.className = 'nh-tp-check';
+    var heroChk = document.createElement('input');
+    heroChk.type = 'checkbox';
+    heroChk.checked = showHero;
+    var heroSpan = document.createElement('span');
+    heroSpan.textContent = 'Afficher le carrousel Hero';
+    heroLbl.appendChild(heroChk);
+    heroLbl.appendChild(heroSpan);
+    panel.appendChild(heroLbl);
+
+    var delayWrap = makeField('Délai du carrousel (secondes, 0 = manuel)');
+    var delayInp = document.createElement('input');
+    delayInp.type = 'number';
+    delayInp.min = '0';
+    delayInp.max = '120';
+    delayInp.step = '1';
+    delayInp.value = String(carouselSeconds);
+    delayWrap.appendChild(delayInp);
+
+    var actions = document.createElement('div');
+    actions.className = 'nh-tp-actions';
+    var status = document.createElement('span');
+    status.className = 'nh-tp-status';
+    var saveBtn = document.createElement('button');
+    saveBtn.type = 'button';
+    saveBtn.className = 'nh-tp-save';
+    saveBtn.textContent = 'Enregistrer';
+    saveBtn.onclick = function () {
+      var next = Object.assign({}, USR, {
+        _v: 2,
+        baseTheme: Object.prototype.hasOwnProperty.call(THEMES, themeSel.value) ? themeSel.value : 'warm',
+        accentColor: safeHex(accTxt.value, accent),
+        appName: String(nameInp.value || '').trim(),
+        mainFont: safeFont(fontSel.value),
+        fontScale: Math.min(1.3, Math.max(0.8, parseFloat(scaleInp.value) || 1.0)),
+        showHeroCarousel: !!heroChk.checked,
+        carouselTiming: Math.min(120, Math.max(0, parseInt(delayInp.value, 10) || 0))
+      });
+      savePrefs(next, status);
+    };
+    actions.appendChild(status);
+    actions.appendChild(saveBtn);
+    panel.appendChild(actions);
+
+    document.body.appendChild(panel);
+  }
+
+  function syncCustomizerVisibility(hide) {
+    if (!document.body) return;
+    var btn = document.getElementById('nh-abs3-theme-btn');
+    var panel = document.getElementById('nh-abs3-theme-panel');
+    if (hide) {
+      if (btn) btn.style.display = 'none';
+      if (panel && panel.parentNode) panel.parentNode.removeChild(panel);
+      return;
+    }
+    if (!btn) {
+      btn = document.createElement('button');
+      btn.type = 'button';
+      btn.id = 'nh-abs3-theme-btn';
+      btn.textContent = 'Thème';
+      btn.onclick = toggleThemePanel;
+      document.body.appendChild(btn);
+    }
+    btn.style.display = 'inline-flex';
+  }
 
   var pendingTimer = null;
   function scheduleApply() {
