@@ -609,8 +609,10 @@ function guestSession(r) {
   }
 
   const cachedExp = cached && cached.token ? getJwtExp(cached.token) : 0;
-  const isCacheValid = !forceRefresh && cached && cached.token && cached.user &&
-    (!wantCookie || !!cached.refreshCookie) &&
+  // On ABS 3 (wantCookie), refresh_token cookies are single-use / rotated by the server
+  // during /internal-api/refresh. Never hand out a shared cached refresh_token to multiple
+  // visitors, or the second visitor fails with "Token refresh failed".
+  const isCacheValid = !forceRefresh && !wantCookie && cached && cached.token && cached.user &&
     cached.user.username === guestUser &&
     cachedExp > (now + 120000) &&
     (now - (cached.updatedAt || 0) < 3000000);

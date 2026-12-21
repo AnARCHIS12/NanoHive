@@ -56,7 +56,8 @@
     if (isAbs3) {
       if (isPub && !wantAdmin && isLoginPage && canRedirect) {
         var xhr3 = new XMLHttpRequest();
-        xhr3.open('GET', '/_nh/api/guest-session?abs3=1', false);
+        var needsRefresh = /Token\+refresh\+failed|Token%20refresh%20failed/i.test(location.search);
+        xhr3.open('GET', '/_nh/api/guest-session?abs3=1' + (needsRefresh ? '&refresh=1' : ''), false);
         xhr3.withCredentials = true;
         xhr3.send(null);
         if (xhr3.status === 200) {
