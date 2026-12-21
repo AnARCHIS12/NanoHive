@@ -553,7 +553,12 @@ volumes:
 
         <div class="callout">
           <div class="callout-title">Security & Credential Protection</div>
-          The guest password is <strong>never transmitted to client browsers</strong>. NanoHive's internal Nginx JavaScript module (NJS) performs an internal subrequest to Audiobookshelf's <code>/login</code> endpoint, issues a scoped guest bearer token, and caches it securely for 6 hours.
+          The guest password is <strong>never transmitted to client browsers</strong>. NanoHive's internal Nginx JavaScript module (NJS) performs an internal subrequest to Audiobookshelf's <code>/login</code> endpoint, sets the HttpOnly <code>refresh_token</code> cookie on ABS 3 (and caches the scoped guest token for ABS 2.x), and normalizes <code>Secure</code> based on the incoming protocol.
+        </div>
+
+        <div class="callout">
+          <div class="callout-title">Audiobookshelf 3.0.0 Compatibility</div>
+          NanoHive supports ABS 3.0.0's new React/Next.js client with HttpOnly <code>refresh_token</code> cookie bootstrap for Public / Guest Mode, proper <code>Host</code> / <code>X-Forwarded-Host</code> port forwarding, and a dedicated visual theme adapter (<code>theme/abs3-theme.js</code>) mapping NanoHive palettes, accent color, typography, ambient gradient, custom branding, favicon, and the "Connexion" admin link onto ABS 3's <code>--tc-*</code> theme variables. Legacy Vue 2.x layout widgets (hero carousel, stacked series cards, inline ratings, rebuilt filter panel) remain active on ABS 2.x while being ported to ABS 3.
         </div>
       </section>
 

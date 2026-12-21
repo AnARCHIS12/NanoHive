@@ -48,6 +48,19 @@ No Tampermonkey, no per-browser setup: put it in front of your ABS server and it
 - Permission isolated: guests only see libraries explicitly assigned to the guest user in ABS (e.g. Podcasts)
 - Instant Admin Sign-in: owners can sign into their private accounts at any time via the "Connexion" appbar button or `/login?admin=1`
 
+## Audiobookshelf 3.0.0 Compatibility
+
+| Feature | ABS 2.x | ABS 3.0.0 (React / Next.js) |
+|:---|:---:|:---:|
+| Public / Guest Mode (auto-login) | Supported (`localStorage`) | Supported (HttpOnly `refresh_token` cookie + loop guard) |
+| Host / port forwarding (e.g. `:13379`) | Supported | Supported (`Host` + `X-Forwarded-Host`) |
+| 12 base themes, accent color, ambient gradient, typography | Supported | Supported (`theme/abs3-theme.js` on `--tc-*` variables) |
+| Custom app name, logo, favicon | Supported | Supported |
+| "Connexion" button to `/login?admin=1` | Supported | Supported |
+| Hero carousel, stacked series cards, inline ratings & rebuilt filter panel | Supported | In progress (Vue 2.x client removed in ABS 3.0.0) |
+
+> **Tip**: If you rely on the Vue 2.x custom layout widgets (hero carousel, stacked series cards, inline book ratings), pin Audiobookshelf to `ghcr.io/advplyr/audiobookshelf:2.39.0` until those components are ported to the React/Next.js client.
+
 ---
 
 ## Quick start

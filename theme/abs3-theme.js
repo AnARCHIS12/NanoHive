@@ -166,6 +166,19 @@
     '}',
     'html.nh-abs3-themed .nh-abs3-brand-logo {',
     '  width: 28px; height: 28px; object-fit: contain; border-radius: 6px;',
+    '}',
+    'html.nh-abs3-themed .nh-abs3-signin {',
+    '  display: inline-flex; align-items: center; gap: 6px;',
+    '  padding: 5px 12px; margin-left: 8px; margin-right: 8px;',
+    '  border-radius: 999px; font-size: 0.78rem; font-weight: 600;',
+    '  color: ' + accent + ' !important;',
+    '  background: ' + accentSoft + ' !important;',
+    '  border: 1px solid ' + accentBorder + ' !important;',
+    '  text-decoration: none !important; white-space: nowrap;',
+    '  transition: background-color 0.15s ease, transform 0.15s ease;',
+    '}',
+    'html.nh-abs3-themed .nh-abs3-signin:hover {',
+    '  background: ' + accentGlow + ' !important;',
     '}'
   ].join('\n');
 
@@ -218,6 +231,19 @@
 
     var header = document.querySelector('header');
     if (!header) return;
+
+    var isPub = pick('publicMode') === true || pick('publicMode') === 'true';
+    var isLoginPage = /\/login\/?$/.test(location.pathname);
+    if (isPub && !isLoginPage && !document.getElementById('nh-abs3-signin')) {
+      var basePath = root.getAttribute('data-base-path') || '';
+      if (!/^\/[^/\\]*$/.test(basePath) || basePath === '/') basePath = '';
+      var a = document.createElement('a');
+      a.id = 'nh-abs3-signin';
+      a.className = 'nh-abs3-signin';
+      a.href = basePath + '/login?admin=1';
+      a.textContent = 'Connexion';
+      header.appendChild(a);
+    }
 
     // Replace brand text nodes ("audiobookshelf") in header links
     if (appName) {
