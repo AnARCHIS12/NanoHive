@@ -406,8 +406,15 @@
     if (!faviconUrl) return;
     var head = document.head || root;
     var existing = head.querySelectorAll('link[rel*="icon"]');
-    for (var i = 0; i < existing.length; i++) {
-      if (existing[i].id !== 'nh-favicon') existing[i].parentNode.removeChild(existing[i]);
+    if (existing.length > 0) {
+      // Never removeChild React-managed <link> tags in <head>, or Next.js App Router
+      // crashes with "Cannot read properties of null (reading 'removeChild')" on navigation.
+      for (var i = 0; i < existing.length; i++) {
+        if (existing[i].getAttribute('href') !== faviconUrl) {
+          existing[i].setAttribute('href', faviconUrl);
+        }
+      }
+      return;
     }
     var fav = document.getElementById('nh-favicon');
     if (!fav) {
