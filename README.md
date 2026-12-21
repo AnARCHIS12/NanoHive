@@ -50,16 +50,20 @@ No Tampermonkey, no per-browser setup: put it in front of your ABS server and it
 
 ## Audiobookshelf 3.0.0 Compatibility
 
+Unlike upstream `v2.8.3` (which pauses the theme on Audiobookshelf `3.0.0` and falls back to stock UI), **`AnARCHIS12/NanoHive` actively supports Audiobookshelf `3.0.0`** through a dedicated React/Next.js-safe adapter (`theme/abs3-theme.js`) and per-visitor HttpOnly cookie authentication.
+
 | Feature | ABS 2.x | ABS 3.0.0 (React / Next.js) |
 |:---|:---:|:---:|
-| Public / Guest Mode (auto-login) | Supported (`localStorage`) | Supported (HttpOnly `refresh_token` cookie + loop guard) |
+| Public / Guest Mode (auto-login) | Supported (`localStorage`) | Supported (fresh per-visitor HttpOnly `refresh_token` cookie + loop guard) |
 | Host / port forwarding (e.g. `:13379`) | Supported | Supported (`Host` + `X-Forwarded-Host`) |
 | 12 base themes, accent color, ambient gradient, typography | Supported | Supported (`theme/abs3-theme.js` on `--tc-*` variables) |
-| Custom app name, logo, favicon | Supported | Supported |
+| Saved user theme preferences (`localStorage` + `/_nh/api/prefs`) | Supported | Supported (automatic reload & live CSS update) |
+| Custom app name, logo (`/_nh/logo.png`), favicon (no React crash) | Supported | Supported |
+| Sidebar `NanoHive v2.8.3` version badge | Supported | Supported (2-line compact layout) |
+| Cinematic Hero Carousel (API-powered, React-safe) | Supported | Supported (mounted on `document.body`, auto-advance & hover pause) |
 | "Connexion" button to `/login?admin=1` | Supported | Supported |
-| Hero carousel, stacked series cards, inline ratings & rebuilt filter panel | Supported | In progress (Vue 2.x client removed in ABS 3.0.0) |
-
-> **Tip**: If you rely on the Vue 2.x custom layout widgets (hero carousel, stacked series cards, inline book ratings), pin Audiobookshelf to `ghcr.io/advplyr/audiobookshelf:2.39.0` until those components are ported to the React/Next.js client.
+| Hide private `Playlists` tab for public guest sessions | Supported | Supported (CSS-only, keeps tab for signed-in accounts) |
+| Stacked series cards, inline ratings, rebuilt filter panel & global search | Supported | Not yet ported (Vue 2.x client removed in ABS 3.0.0) |
 
 ---
 

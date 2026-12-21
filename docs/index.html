@@ -558,7 +558,7 @@ volumes:
 
         <div class="callout">
           <div class="callout-title">Audiobookshelf 3.0.0 Compatibility</div>
-          NanoHive supports ABS 3.0.0's new React/Next.js client with HttpOnly <code>refresh_token</code> cookie bootstrap for Public / Guest Mode, proper <code>Host</code> / <code>X-Forwarded-Host</code> port forwarding, and a dedicated visual theme adapter (<code>theme/abs3-theme.js</code>) mapping NanoHive palettes, accent color, typography, ambient gradient, custom branding, favicon, and the "Connexion" admin link onto ABS 3's <code>--tc-*</code> theme variables. Legacy Vue 2.x layout widgets (hero carousel, stacked series cards, inline ratings, rebuilt filter panel) remain active on ABS 2.x while being ported to ABS 3.
+          Unlike upstream <code>v2.8.3</code> (which pauses the theme and falls back to stock ABS 3), <strong>AnARCHIS12/NanoHive</strong> actively supports ABS 3.0.0's React/Next.js client: fresh per-visitor HttpOnly <code>refresh_token</code> cookie bootstrap for Public / Guest Mode, proper <code>Host</code> / <code>X-Forwarded-Host</code> port forwarding, and a dedicated React-safe adapter (<code>theme/abs3-theme.js</code>) delivering NanoHive palettes, saved user preferences (<code>localStorage</code> + <code>/_nh/api/prefs</code>), custom branding (<code>/_nh/logo.png</code>), favicon without App Router conflicts, compact <code>NanoHive v2.8.3</code> sidebar badge, the cinematic Hero Carousel mounted on <code>document.body</code>, the "Connexion" admin link, and CSS-only hiding of the private <code>Playlists</code> tab for guest sessions. Remaining Vue 2.x widgets (stacked series cards, inline ratings, rebuilt filter panel, global search) are not yet ported to ABS 3.
         </div>
       </section>
 
