@@ -1,4 +1,4 @@
-/* NanoHive ABS - ABS 3 (React/Next.js) Theme, Hero & Settings Adapter  v1.5.0 */
+/* NanoHive ABS - ABS 3 (React/Next.js) Theme, Hero & Settings Adapter  v1.6.0 */
 (function () {
   'use strict';
   if (!window.__NH_ABS3) return;
@@ -15,7 +15,7 @@
     carouselTiming: 15,
     showHeroCarousel: true,
     publicMode: false,
-    themeVersion: 'v2.8.3'
+    themeVersion: 'v2.8.4'
   };
 
   var CFG = (window.NH_CONFIG && typeof window.NH_CONFIG === 'object') ? window.NH_CONFIG : {};
@@ -143,7 +143,7 @@
     customLogoUrl = safeImageUrl(pick('logoUrl'));
     resolvedLogoUrl = customLogoUrl || '/_nh/logo.png';
     faviconUrl = resolvedLogoUrl;
-    themeVersion = String(pick('themeVersion') || 'v2.8.3').replace(/[^a-zA-Z0-9._-]/g, '') || 'v2.8.3';
+    themeVersion = String(pick('themeVersion') || 'v2.8.4').replace(/[^a-zA-Z0-9._-]/g, '') || 'v2.8.4';
     showHero = pick('showHeroCarousel') !== false && pick('showHeroCarousel') !== 'false';
     carouselSeconds = parseInt(pick('carouselTiming'), 10);
     if (!isFinite(carouselSeconds) || carouselSeconds < 0) carouselSeconds = 15;
@@ -387,6 +387,7 @@
     '  background: ' + accent + '; color: #16130f; font-weight: 700; font-size: 0.8rem;',
     '}',
     '.nh-tp-save:hover { filter: brightness(1.06); }',
+    '.nh-tp-all[hidden] { display: none; }',
     '.nh-tp-status { font-size: 0.74rem; color: #c8beae; min-height: 1em; }'
   ].join('\n');
   }
@@ -910,6 +911,50 @@
     });
   } catch (e) {}
 
+  // --- Server default (admin only). The server enforces the admin check on the
+  // PUT itself; this only decides whether the button is shown.
+  function checkAdmin(tok) {
+    if (!tok) return Promise.resolve(false);
+    return apiFetch(getBasePath() + '/api/me', { headers: { Authorization: 'Bearer ' + tok }, credentials: 'same-origin' })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (me) { return !!me && (me.type === 'admin' || me.type === 'root'); })
+      .catch(function () { return false; });
+  }
+
+  // server-config.json is inlined into a <script> on every page: a "<" in any
+  // value (old or new) must never close that tag.
+  function serializeForScript(value) {
+    return JSON.stringify(value).replace(/</g, '\\u003c');
+  }
+
+  // Merge the look over the saved server defaults. A failed or malformed read
+  // aborts: writing anyway would wipe publicMode, locks and other settings.
+  function publishDefaults(look, statusEl) {
+    var tok = capturedToken;
+    statusEl.textContent = 'Publication…';
+    apiFetch('/_nh/server-config.json', { cache: 'no-store', credentials: 'same-origin' })
+      .then(function (r) { if (!r.ok) throw new Error('read ' + r.status); return r.json(); })
+      .then(function (current) {
+        if (!current || typeof current !== 'object' || Array.isArray(current)) throw new Error('bad config');
+        var merged = Object.assign({}, current, look);
+        delete merged.themeVersion;
+        return apiFetch('/_nh/data/server-config.json', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok },
+          credentials: 'same-origin',
+          body: serializeForScript(merged)
+        }).then(function (r) {
+          if (!r.ok) throw new Error('write ' + r.status);
+          SRV = merged;
+          statusEl.textContent = 'Appliqué à tout le monde';
+        });
+      })
+      .catch(function (e) {
+        console.warn('NanoHive: publishing server defaults failed', e);
+        statusEl.textContent = 'Échec de la publication';
+      });
+  }
+
   // --- Theme Customizer Panel (non-guest only, zero innerHTML, mounted on document.body) ---
   var FONTS = ['system-ui', 'Spectral', 'Inter', 'Merriweather', 'Lora', 'Montserrat', 'Nunito', 'Ubuntu', 'Playfair Display', 'Fira Sans', 'Work Sans', 'Quicksand'];
   function savePrefs(nextSettings, statusEl) {
@@ -1017,7 +1062,10 @@
 
     var fontWrap = makeField('Police principale');
     var fontSel = document.createElement('select');
-    FONTS.forEach(function (f) {
+    // Keep a font set elsewhere (2.x panel, NH_MAIN_FONT) selectable, so saving
+    // or publishing never silently replaces it with the first entry.
+    var listed = FONTS.some(function (f) { return f.toLowerCase() === mainFont.toLowerCase(); });
+    (listed ? FONTS : FONTS.concat(mainFont)).forEach(function (f) {
       var opt = document.createElement('option');
       opt.value = f;
       opt.textContent = f;
@@ -1063,9 +1111,8 @@
     saveBtn.type = 'button';
     saveBtn.className = 'nh-tp-save';
     saveBtn.textContent = 'Enregistrer';
-    saveBtn.onclick = function () {
-      var next = Object.assign({}, USR, {
-        _v: 2,
+    function readForm() {
+      return {
         baseTheme: Object.prototype.hasOwnProperty.call(THEMES, themeSel.value) ? themeSel.value : 'warm',
         accentColor: safeHex(accTxt.value, accent),
         appName: String(nameInp.value || '').trim(),
@@ -1073,12 +1120,28 @@
         fontScale: Math.min(1.3, Math.max(0.8, parseFloat(scaleInp.value) || 1.0)),
         showHeroCarousel: !!heroChk.checked,
         carouselTiming: Math.min(120, Math.max(0, parseInt(delayInp.value, 10) || 0))
-      });
-      savePrefs(next, status);
+      };
+    }
+    saveBtn.onclick = function () {
+      savePrefs(Object.assign({}, USR, { _v: 2 }, readForm()), status);
     };
+    var allBtn = document.createElement('button');
+    allBtn.type = 'button';
+    allBtn.className = 'nh-tp-save nh-tp-all';
+    allBtn.textContent = 'Appliquer à tout le monde';
+    allBtn.title = 'Réglage par défaut du serveur. Les comptes ayant leur propre thème le gardent.';
+    allBtn.hidden = true;
+    allBtn.onclick = function () {
+      var look = readForm();
+      if (customLogoUrl) look.logoUrl = customLogoUrl;
+      savePrefs(Object.assign({}, USR, { _v: 2 }, look), null);
+      publishDefaults(look, status);
+    };
+    checkAdmin(capturedToken).then(function (ok) { allBtn.hidden = !ok; });
     actions.appendChild(status);
     actions.appendChild(saveBtn);
     panel.appendChild(actions);
+    panel.appendChild(allBtn);
 
     document.body.appendChild(panel);
   }

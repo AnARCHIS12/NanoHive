@@ -58,10 +58,11 @@ Unlike upstream `v2.8.3` (which pauses the theme on Audiobookshelf `3.0.0` and f
 | Public / Guest Mode (auto-login) | Supported (`localStorage`) | Supported (fresh per-visitor HttpOnly `refresh_token` cookie + loop guard) |
 | Host / port forwarding (e.g. `:13379`) | Supported | Supported (`Host` + `X-Forwarded-Host`) |
 | 12 base themes, accent color, ambient gradient, typography | Supported | Supported (`theme/abs3-theme.js` on `--tc-*` variables) |
-| Saved user theme preferences (`localStorage` + `/_nh/api/prefs`) | Supported | Supported (automatic reload, live CSS update, `guest` writes blocked with `403`) |
+| Saved user theme preferences (`localStorage` + `/_nh/api/prefs`) | Supported | Supported (automatic reload, live CSS update, `guest` preferences neither written nor applied) |
 | Live **Thème** customizer panel (non-guest / admin only) | Supported | Supported (palette, accent, app name, font, scale, Hero Carousel toggle & delay) |
+| Admin button **Appliquer à tout le monde** (save the panel as server default) | Settings panel | Supported |
 | Custom app name, logo & default favicon (`/_nh/logo.png`) | Supported | Supported (App Router-safe, no `removeChild` crash) |
-| Sidebar `NanoHive v2.8.3` version badge | Supported | Supported (2-line compact layout) |
+| Sidebar `NanoHive v2.8.4` version badge | Supported | Supported (2-line compact layout) |
 | Cinematic Hero Carousel (API-powered, React-safe) | Supported | Supported (mounted on `document.body`, auto-advance & hover pause) |
 | "Connexion" button to admin login | Supported | Supported (server-side `/_nh/admin-login` relative `302`, clears cookies without `Socket disconnected`) |
 | Hide private `Playlists` tab for public guest sessions | Supported | Supported (CSS-only via `span.truncate`, keeps tab for signed-in accounts) |

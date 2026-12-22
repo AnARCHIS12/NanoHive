@@ -491,17 +491,8 @@ function prefs(r) {
   const user = whoami(r);
   if (!user) return send(r, 401, { error: 'not authenticated' });
 
-  if (r.method === 'GET') {
-    const mine = readPrefs().users[user.id] || null;
-    return send(r, 200, { v: 1, ts: (mine && mine.ts) || 0, settings: (mine && mine.settings) || null });
-  }
-
-  if (r.method !== 'POST') {
-    r.headersOut['Allow'] = 'GET, POST';
-    return send(r, 405, { error: 'method not allowed' });
-  }
-
-  // In Public Mode, prevent anonymous guest visitors from overwriting shared guest preferences.
+  // The shared Public Mode guest account has no preferences of its own: none are
+  // written, and leftovers are not served, so visitors follow the server defaults.
   const srv = (function () {
     try { return JSON.parse(fs.readFileSync('/data/nh/server-config.json')); } catch (e) { return {}; }
   })();
@@ -512,7 +503,19 @@ function prefs(r) {
     try { return JSON.parse(fs.readFileSync('/data/nh/guest-session.json')); } catch (e) { return null; }
   })();
   const isGuestId = cachedGuest && cachedGuest.user && cachedGuest.user.id === user.id;
-  if (isPublic && (isGuestId || String(user.name || '').toLowerCase() === guestUser)) {
+  const isGuest = isPublic && (isGuestId || String(user.name || '').toLowerCase() === guestUser);
+
+  if (r.method === 'GET') {
+    const mine = isGuest ? null : readPrefs().users[user.id] || null;
+    return send(r, 200, { v: 1, ts: (mine && mine.ts) || 0, settings: (mine && mine.settings) || null });
+  }
+
+  if (r.method !== 'POST') {
+    r.headersOut['Allow'] = 'GET, POST';
+    return send(r, 405, { error: 'method not allowed' });
+  }
+
+  if (isGuest) {
     return send(r, 403, { error: 'guest cannot modify server preferences' });
   }
 

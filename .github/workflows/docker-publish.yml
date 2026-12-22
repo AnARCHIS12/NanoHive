@@ -26,6 +26,9 @@ jobs:
       - name: Syntax-check theme scripts
         run: for f in theme/*.js; do node --check "$f"; done
 
+      - name: Unit tests
+        run: node --test test/*.test.mjs
+
       - name: Set up QEMU
         uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
 
