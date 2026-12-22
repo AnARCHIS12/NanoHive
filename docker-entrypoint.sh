@@ -41,8 +41,13 @@ esac
 # page head always yields valid JS.
 mkdir -p /data/nh
 [ -f /data/nh/server-config.json ] || printf '{}' > /data/nh/server-config.json
+# Move a guest password saved by an older panel out of the public config.
+if ! njs /etc/nginx/njs/nh-migrate.js; then
+  echo "WARNING: could not check server-config.json for a guest password; inspect it by hand" >&2
+fi
 # Server-wide ratings store (see njs/nh-ratings.js); seed so first GET is valid JSON.
 [ -f /data/nh/ratings.json ] || printf '{"v":1,"items":{}}' > /data/nh/ratings.json
 chown -R nginx:nginx /data/nh
+if [ -d /data/nh/private ]; then chmod 700 /data/nh/private; fi
 
 echo "[nanohive-secure] upstream=${ABS_UPSTREAM} version=${THEME_VERSION:-latest} theme=${NH_BASE_THEME} accent=${NH_ACCENT_COLOR}"

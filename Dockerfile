@@ -25,7 +25,7 @@ COPY --from=themebuild /src/theme/ /usr/share/nginx/nh-theme/
 COPY default.conf.template /etc/nginx/templates/default.conf.template
 
 # Ratings API (njs)
-COPY njs/nh-ratings.js /etc/nginx/njs/nh-ratings.js
+COPY njs/nh-ratings.js njs/nh-migrate.js /etc/nginx/njs/
 RUN sed -i '1i load_module modules/ngx_http_js_module.so;' /etc/nginx/nginx.conf
 
 # Env-validation guard (05- prefix)
@@ -36,7 +36,7 @@ RUN chmod +x /docker-entrypoint.d/05-check-env.sh && \
 
 # Restrict substitution to OUR vars so nginx's own $host/$http_upgrade survive.
 ENV NGINX_ENVSUBST_FILTER="^(ABS_UPSTREAM|THEME_VERSION|NH_[A-Z0-9_]+)$" \
-    THEME_VERSION="v2.8.4"
+    THEME_VERSION="v2.8.5"
 
 # --- Default appearance
 ENV NH_APP_NAME="" \

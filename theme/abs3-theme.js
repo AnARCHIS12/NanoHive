@@ -15,7 +15,7 @@
     carouselTiming: 15,
     showHeroCarousel: true,
     publicMode: false,
-    themeVersion: 'v2.8.4'
+    themeVersion: 'v2.8.5'
   };
 
   var CFG = (window.NH_CONFIG && typeof window.NH_CONFIG === 'object') ? window.NH_CONFIG : {};
@@ -143,7 +143,7 @@
     customLogoUrl = safeImageUrl(pick('logoUrl'));
     resolvedLogoUrl = customLogoUrl || '/_nh/logo.png';
     faviconUrl = resolvedLogoUrl;
-    themeVersion = String(pick('themeVersion') || 'v2.8.4').replace(/[^a-zA-Z0-9._-]/g, '') || 'v2.8.4';
+    themeVersion = String(pick('themeVersion') || 'v2.8.5').replace(/[^a-zA-Z0-9._-]/g, '') || 'v2.8.5';
     showHero = pick('showHeroCarousel') !== false && pick('showHeroCarousel') !== 'false';
     carouselSeconds = parseInt(pick('carouselTiming'), 10);
     if (!isFinite(carouselSeconds) || carouselSeconds < 0) carouselSeconds = 15;
@@ -938,6 +938,7 @@
         if (!current || typeof current !== 'object' || Array.isArray(current)) throw new Error('bad config');
         var merged = Object.assign({}, current, look);
         delete merged.themeVersion;
+        delete merged.guestPassword; // this file is public
         return apiFetch('/_nh/data/server-config.json', {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok },

@@ -538,6 +538,55 @@ function prefs(r) {
   send(r, 200, { ok: true, ts: store.users[user.id].ts });
 }
 
+// The guest password lives outside every served path: it can be set, never read back.
+const PRIVATE_DIR = '/data/nh/private';
+const GUEST_PASSWORD = PRIVATE_DIR + '/guest-password';
+
+function readGuestPassword() {
+  try { return String(fs.readFileSync(GUEST_PASSWORD)); } catch (e) { return ''; }
+}
+
+function writeGuestPassword(password) {
+  if (!password) {
+    if (readGuestPassword()) fs.unlinkSync(GUEST_PASSWORD);
+    return;
+  }
+  try { fs.mkdirSync(PRIVATE_DIR, { mode: 0o700 }); } catch (e) { if (e.code !== 'EEXIST') throw e; }
+  fs.writeFileSync(GUEST_PASSWORD, password, { mode: 0o600 });
+}
+
+// Admin only (auth_request in nginx). An empty password falls back to NH_GUEST_PASSWORD.
+function guestPassword(r) {
+  if (r.method === 'GET') {
+    const env = (r.variables && r.variables.nh_guest_password) || '';
+    return send(r, 200, { configured: !!(readGuestPassword() || env) });
+  }
+  if (r.method !== 'POST') {
+    r.headersOut['Allow'] = 'GET, POST';
+    return send(r, 405, { error: 'method not allowed' });
+  }
+  let body;
+  try { body = JSON.parse(r.requestText || ''); } catch (e) { return send(r, 400, { error: 'bad json' }); }
+  const password = body && body.password;
+  if (typeof password !== 'string' || password.length > 1024) {
+    return send(r, 400, { error: 'password must be a string of at most 1024 characters' });
+  }
+  try { writeGuestPassword(password); } catch (e) { return send(r, 500, { error: 'write failed' }); }
+  send(r, 200, { ok: true });
+}
+
+// server-config.json is public: whatever wrote it (a panel tab opened before an
+// upgrade included), the password never leaves the server.
+function publicConfig(r) {
+  let srv = {};
+  try { srv = JSON.parse(fs.readFileSync('/data/nh/server-config.json')) || {}; } catch (e) {}
+  delete srv.guestPassword;
+  r.headersOut['Content-Type'] = 'application/json';
+  r.headersOut['Cache-Control'] = 'no-store';
+  r.headersOut['X-Content-Type-Options'] = 'nosniff';
+  r.return(200, JSON.stringify(srv).replace(/</g, '\\u003c'));
+}
+
 function guestSession(r) {
   const srv = (function () {
     try { return JSON.parse(fs.readFileSync('/data/nh/server-config.json')); } catch (e) { return {}; }
@@ -549,7 +598,7 @@ function guestSession(r) {
   }
 
   const guestUser = srv.guestUsername || v.nh_guest_username || 'guest';
-  const guestPass = srv.guestPassword || v.nh_guest_password || '';
+  const guestPass = readGuestPassword() || v.nh_guest_password || '';
 
   if (!guestPass) {
     return send(r, 200, { ok: false, publicMode: true, error: 'guest password not configured' });
@@ -677,4 +726,4 @@ function guestSession(r) {
   });
 }
 
-export default { handle, meta, avatar, reports, dates, prefs, guestSession };
+export default { handle, meta, avatar, reports, dates, prefs, guestSession, guestPassword, publicConfig };

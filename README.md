@@ -62,7 +62,7 @@ Unlike upstream `v2.8.3` (which pauses the theme on Audiobookshelf `3.0.0` and f
 | Live **Thème** customizer panel (non-guest / admin only) | Supported | Supported (palette, accent, app name, font, scale, Hero Carousel toggle & delay) |
 | Admin button **Appliquer à tout le monde** (save the panel as server default) | Settings panel | Supported |
 | Custom app name, logo & default favicon (`/_nh/logo.png`) | Supported | Supported (App Router-safe, no `removeChild` crash) |
-| Sidebar `NanoHive v2.8.4` version badge | Supported | Supported (2-line compact layout) |
+| Sidebar `NanoHive v2.8.5` version badge | Supported | Supported (2-line compact layout) |
 | Cinematic Hero Carousel (API-powered, React-safe) | Supported | Supported (mounted on `document.body`, auto-advance & hover pause) |
 | "Connexion" button to admin login | Supported | Supported (server-side `/_nh/admin-login` relative `302`, clears cookies without `Socket disconnected`) |
 | Hide private `Playlists` tab for public guest sessions | Supported | Supported (CSS-only via `span.truncate`, keeps tab for signed-in accounts) |

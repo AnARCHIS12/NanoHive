@@ -75,12 +75,9 @@ server {
     }
 
     # UI-saved server defaults. GET is public: it is the same config every visitor
-    # receives via the SSI include above, so there is nothing to protect.
+    # receives via the SSI include above, so njs strips anything secret first.
     location = /_nh/server-config.json {
-        alias /data/nh/server-config.json;
-        default_type application/json;
-        add_header Cache-Control "no-store";
-        add_header X-Content-Type-Options "nosniff" always;
+        js_content nh_ratings.publicConfig;
         access_log off;
     }
 
@@ -222,6 +219,20 @@ server {
         proxy_pass_request_body off;
         proxy_set_header Content-Length "";
         proxy_set_header Authorization $http_authorization;
+    }
+
+    # Secrets (guest password): no URL ever reaches this folder.
+    location ^~ /_nh/data/private {
+        return 404;
+    }
+
+    # Write-only guest password, admin only
+    location = /_nh/api/guest-password {
+        auth_request /_nh/admincheck;
+        set $nh_guest_password "${NH_GUEST_PASSWORD}";
+        client_max_body_size 8k;
+        client_body_buffer_size 8k;
+        js_content nh_ratings.guestPassword;
     }
 
     # Admin-only write path for theme data (logo, series covers, server defaults)
